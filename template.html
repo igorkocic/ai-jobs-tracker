@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Is AI in every job posting now?</title>
+<style>
+:root{--bg:#fff;--fg:#191919;--mute:#666;--grid:#e8e8e8;--base:#c4c4c4;--s1:#257de0;--s2:#f47230;--s3:#00b894}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#191919;--fg:#efefef;--mute:#9c9c9c;--grid:#333;--base:#555;--s1:#338ced;--s2:#e76624;--s3:#00a888}}
+:root[data-theme=dark]{--bg:#191919;--fg:#efefef;--mute:#9c9c9c;--grid:#333;--base:#555;--s1:#338ced;--s2:#e76624;--s3:#00a888}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:20px 16px}
+h1{margin:0;font-size:1.6rem}h2{font-size:1rem;margin:28px 0 8px}p{color:var(--mute);margin:6px 0}
+#hero{font-size:1.15rem;color:var(--fg);margin:14px 0}
+.controls{display:flex;gap:10px;align-items:center;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:1}
+input[type=range]{flex:1;min-width:0;accent-color:var(--s1)}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--base);border-radius:6px;padding:4px 12px;cursor:pointer}
+#date{width:7.5em;text-align:right;font-variant-numeric:tabular-nums}
+#bars{position:relative}
+.row{position:absolute;left:0;right:0;height:30px;display:grid;grid-template-columns:8.5em 1fr 3.8em;gap:8px;align-items:center;transition:top .25s;border:0;padding:0;text-align:left}
+.track{height:18px}.fill{height:100%;background:var(--base);border-radius:0 4px 4px 0}
+.val{text-align:right;font-variant-numeric:tabular-nums}
+svg{width:100%;height:auto;display:block;touch-action:pan-y}text{fill:var(--mute);font-size:12px}
+#tip{min-height:1.45em}.key{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 5px 0 12px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:3px 6px;border-bottom:1px solid var(--grid)}td:first-child,th:first-child{text-align:left}
+@media (prefers-reduced-motion:reduce){.row{transition:none}}
+a{color:var(--s1)}
+@media (max-width:500px){svg text{font-size:20px}svg .end{display:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Is AI in every job posting now?</h1>
+<p>Share of Indeed job postings that mention AI, in nine countries. Press play, drag the slider, or tap up to three countries to compare.</p>
+<p id="hero"></p>
+<div class="controls"><button id="play">Play</button><input id="slider" type="range" min="0" aria-label="Date"><span id="date"></span></div>
+<div id="bars"></div>
+<h2>Over time</h2>
+<p id="tip"></p>
+<svg id="line" viewBox="0 0 720 340" role="img" aria-label="AI share of job postings over time by country; values are in the table below"></svg>
+<details><summary>Table: then and now</summary><table id="table"></table></details>
+<p>Source: <a href="https://github.com/hiring-lab/ai-tracker">Indeed Hiring Lab AI Tracker</a>, CC BY 4.0, sampled weekly from a seven-day average. "AI" counts keywords such as machine learning, data science and artificial intelligence, so it is not only generative AI. Indeed postings are not the whole job market.</p>
+</main>
+<script>
+const D=__DATA__;
+const NAMES={AU:"Australia",CA:"Canada",DE:"Germany",FR:"France",GB:"United Kingdom",IE:"Ireland",IT:"Italy",NL:"Netherlands",US:"United States"};
+const codes=Object.keys(D.series),last=D.dates.length-1,$=id=>document.getElementById(id);
+const max=Math.ceil(Math.max(...codes.flatMap(c=>D.series[c]))/5)*5;
+let picked=["US",null,null],i=last,timer;
+const color=c=>picked.includes(c)?`var(--s${picked.indexOf(c)+1})`:"var(--base)";
+const fmt=d=>new Date(d+"T00:00:00Z").toLocaleDateString("en",{month:"short",year:"numeric",timeZone:"UTC"});
+const x=k=>36+k/last*560,y=v=>310-v/max*295;
+
+const rows={};
+$("bars").style.height=codes.length*32+"px";
+for(const c of codes){
+  const r=rows[c]=document.createElement("button");r.className="row";
+  r.innerHTML=`<span>${NAMES[c]||c}</span><span class="track"><span class="fill" style="display:block"></span></span><span class="val"></span>`;
+  r.onclick=()=>{const k=picked.indexOf(c);if(k>=0)picked[k]=null;else{const free=picked.indexOf(null);picked[free<0?2:free]=c}draw()};
+  $("bars").append(r);
+}
+function drawBars(){
+  [...codes].sort((a,b)=>D.series[b][i]-D.series[a][i]).forEach((c,n)=>{
+    const r=rows[c],v=D.series[c][i];r.style.top=n*32+"px";r.setAttribute("aria-pressed",picked.includes(c));
+    r.style.fontWeight=picked.includes(c)?600:400;
+    r.querySelector(".fill").style.cssText=`display:block;width:${v/max*100}%;background:${color(c)}`;
+    r.querySelector(".val").textContent=v.toFixed(1)+"%";
+  });
+}
+function drawLines(){
+  const path=c=>D.series[c].slice(0,i+1).map((v,k)=>(k?"L":"M")+x(k).toFixed(1)+" "+y(v).toFixed(1)).join("");
+  let s="";
+  for(let v=0;v<=max;v+=5)s+=`<line x1="36" x2="596" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="30" y="${y(v)+4}" text-anchor="end">${v}%</text>`;
+  D.dates.forEach((d,k)=>{if(k&&d.slice(0,4)!==D.dates[k-1].slice(0,4))s+=`<text x="${x(k)}" y="330" text-anchor="middle">${d.slice(0,4)}</text>`});
+  const g=x(D.dates.findIndex(d=>d>=D.chatgpt));
+  s+=`<line x1="${g}" x2="${g}" y1="15" y2="310" stroke="var(--mute)" stroke-dasharray="3 3"/><text x="${g+5}" y="25">ChatGPT launch</text>`;
+  const order=[...codes].sort((a,b)=>picked.includes(a)-picked.includes(b));
+  for(const c of order)s+=`<path d="${path(c)}" fill="none" stroke="${color(c)}" stroke-width="${picked.includes(c)?2.5:1}"/>`;
+  let prev=-99;
+  for(const c of picked.filter(Boolean).sort((a,b)=>D.series[b][i]-D.series[a][i])){
+    const ly=Math.max(y(D.series[c][i])+4,prev+14);prev=ly;
+    s+=`<circle cx="${x(i)}" cy="${y(D.series[c][i])}" r="4" fill="${color(c)}" stroke="var(--bg)" stroke-width="2"/><text x="${x(i)+8}" class="end" y="${ly}" style="fill:var(--fg)">${NAMES[c]}</text>`;
+  }
+  $("line").innerHTML=s+`<line id="cross" y1="15" y2="310" stroke="var(--fg)" opacity="0"/>`;
+}
+function tip(k){
+  const shown=picked.filter(Boolean);
+  $("tip").innerHTML=fmt(D.dates[k])+shown.map(c=>`<span class="key" style="background:${color(c)}"></span>${NAMES[c]} ${D.series[c][k].toFixed(1)}%`).join("");
+}
+function draw(){
+  $("slider").value=i;$("date").textContent=fmt(D.dates[i]);
+  const top=codes.reduce((a,b)=>D.series[b][i]>D.series[a][i]?b:a);
+  $("hero").textContent=`${fmt(D.dates[i])}: ${NAMES[top]} leads, with AI mentioned in ${D.series[top][i].toFixed(1)}% of postings.`;
+  drawBars();drawLines();tip(i);
+}
+$("line").onpointermove=e=>{
+  const b=$("line").getBoundingClientRect(),k=Math.max(0,Math.min(i,Math.round(((e.clientX-b.left)/b.width*720-36)/560*last)));
+  const c=$("cross");c.setAttribute("x1",x(k));c.setAttribute("x2",x(k));c.setAttribute("opacity",.4);tip(k);
+};
+$("line").onpointerleave=()=>{$("cross").setAttribute("opacity",0);tip(i)};
+function stop(){clearInterval(timer);timer=null;$("play").textContent="Play"}
+$("play").onclick=()=>{
+  if(timer)return stop();
+  if(i>=last)i=0;
+  $("play").textContent="Pause";
+  timer=setInterval(()=>{i=Math.min(last,i+2);draw();if(i===last)stop()},60);
+};
+$("slider").max=last;$("slider").oninput=e=>{stop();i=+e.target.value;draw()};
+const then=D.dates.findIndex(d=>d>=D.chatgpt);
+$("table").innerHTML=`<tr><th>Country</th><th>${fmt(D.dates[then])}</th><th>${fmt(D.dates[last])}</th><th>Change</th></tr>`+
+  [...codes].sort((a,b)=>D.series[b][last]-D.series[a][last]).map(c=>{const a=D.series[c][then],b=D.series[c][last];return`<tr><td>${NAMES[c]}</td><td>${a.toFixed(1)}%</td><td>${b.toFixed(1)}%</td><td>×${(b/a).toFixed(1)}</td></tr>`}).join("");
+draw();
+</script>
+</body>
+</html>
